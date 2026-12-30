@@ -1,0 +1,60 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile.api
+    container_name: manimpocket-api
+    ports:
+      - "8000:8000"
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      DATABASE_URL: postgresql://manim:manim@postgres:5432/manimpocket
+      RENDER_IMAGE: manimpocket/renderer:0.1
+    depends_on:
+      - redis
+      - postgres
+
+  worker:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile.api
+    container_name: manimpocket-worker
+    command: ["celery", "-A", "backend.app.workers.tasks.celery_app", "worker", "--loglevel=info"]
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      DATABASE_URL: postgresql://manim:manim@postgres:5432/manimpocket
+      RENDER_IMAGE: manimpocket/renderer:0.1
+    volumes:
+      - /tmp/manimpocket:/tmp/manimpocket
+      - /var/run/docker.sock:/var/run/docker.sock
+    depends_on:
+      - redis
+      - postgres
+
+  renderer-image:
+    build:
+      context: renderer
+      dockerfile: docker/Dockerfile.renderer
+    image: manimpocket/renderer:0.1
+    profiles: ["build-renderer"]
+
+  redis:
+    image: redis:7-alpine
+    container_name: manimpocket-redis
+    ports:
+      - "6379:6379"
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: manimpocket-postgres
+    environment:
+      POSTGRES_USER: manim
+      POSTGRES_PASSWORD: manim
+      POSTGRES_DB: manimpocket
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+volumes:
+  pgdata:
